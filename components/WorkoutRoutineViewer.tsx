@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { WorkoutRoutine, RoutineDay, RoutineExercise, RoutineExerciseSet, WorkoutProject } from '../types';
+import { WorkoutRoutine, RoutineDay, RoutineExercise, RoutineExerciseSet, WorkoutProject, LoadType } from '../types';
 import { 
   ChevronLeft, Calendar as CalendarIcon, List, LayoutGrid, Edit2, TrendingUp, 
   Plus, X, Play, CheckCircle2, Coffee, Sparkles, Check, Flag, CalendarDays, 
@@ -52,6 +52,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
   // Modal de Histórico de Progressão
   const [selectedExercise, setSelectedExercise] = useState<{ dayId: string; ex: RoutineExercise; setIndex: number } | null>(null);
   const [newLoad, setNewLoad] = useState('');
+  const [newLoadType, setNewLoadType] = useState<LoadType>('total');
   const [newReps, setNewReps] = useState('');
   const [newNotes, setNewNotes] = useState('');
 
@@ -171,10 +172,11 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
     const newExercise: RoutineExercise = {
       id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
       name: '',
+      targetLoadType: 'total',
       setsData: [
-        { id: Date.now().toString() + '1', reps: '10-12', rest: '60s' },
-        { id: Date.now().toString() + '2', reps: '10-12', rest: '60s' },
-        { id: Date.now().toString() + '3', reps: '10-12', rest: '60s' }
+        { id: Date.now().toString() + '1', reps: '10-12', rest: '60s', loadType: 'total' },
+        { id: Date.now().toString() + '2', reps: '10-12', rest: '60s', loadType: 'total' },
+        { id: Date.now().toString() + '3', reps: '10-12', rest: '60s', loadType: 'total' }
       ]
     };
     
@@ -233,7 +235,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
   };
 
   // Atualizar campo do exercício no modal
-  const handleUpdateExercise = (dayIndex: number, exIndex: number, field: keyof RoutineExercise, value: string) => {
+  const handleUpdateExercise = (dayIndex: number, exIndex: number, field: keyof RoutineExercise, value: any) => {
     if (!onUpdateRoutine) return;
     const updatedDays = [...routine.days];
     const newExercises = [...updatedDays[dayIndex].exercises];
@@ -253,7 +255,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
     const ex = updatedDays[dayIndex].exercises[exIndex];
     if (!ex.setsData) {
       ex.setsData = [
-        { id: Date.now().toString() + '1', reps: '10-12', rest: '60s' }
+        { id: Date.now().toString() + '1', reps: '10-12', rest: '60s', loadType: ex.targetLoadType || 'total' }
       ];
     }
     const lastSet = ex.setsData[ex.setsData.length - 1];
@@ -262,6 +264,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
       reps: lastSet ? lastSet.reps : '10-12',
       rest: lastSet ? lastSet.rest : '60s',
       load: lastSet ? lastSet.load : '',
+      loadType: lastSet?.loadType || ex.targetLoadType || 'total',
     });
 
     onUpdateRoutine({
@@ -272,7 +275,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
   };
 
   // Atualizar série
-  const handleUpdateSet = (dayIndex: number, exIndex: number, setIndex: number, field: keyof RoutineExerciseSet, value: string) => {
+  const handleUpdateSet = (dayIndex: number, exIndex: number, setIndex: number, field: keyof RoutineExerciseSet, value: any) => {
     if (!onUpdateRoutine) return;
     const updatedDays = [...routine.days];
     const ex = updatedDays[dayIndex].exercises[exIndex];
@@ -369,6 +372,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
       id: Date.now().toString(),
       date: new Date().toISOString(),
       load: newLoad,
+      loadType: newLoadType,
       reps: newReps,
       notes: newNotes,
     };
@@ -388,11 +392,13 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
     newRoutine.days[dayIndex].exercises[exIndex].setsData[setIndex] = {
       ...newRoutine.days[dayIndex].exercises[exIndex].setsData[setIndex],
       load: newLoad,
+      loadType: newLoadType,
       loadHistory: [newEntry, ...currentHistory]
     };
     
     if (setIndex === 0) {
       newRoutine.days[dayIndex].exercises[exIndex].currentLoad = newLoad;
+      newRoutine.days[dayIndex].exercises[exIndex].targetLoadType = newLoadType;
     }
 
     onUpdateRoutine(newRoutine);
@@ -732,6 +738,16 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                           <h4 className="font-bold text-base text-slate-800 dark:text-slate-100 leading-snug">
                             {ex.name || 'Sem nome (clique em Configurar)'}
                           </h4>
+                          {ex.currentLoad && (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/70 px-2 py-0.5 rounded-md border border-slate-200/70 dark:border-slate-600/50">
+                              <span>Alvo: {ex.currentLoad}</span>
+                              {ex.targetLoadType && (
+                                <span className="text-indigo-600 dark:text-indigo-400">
+                                  ({ex.targetLoadType === 'per_side' ? 'cada lado' : 'geral'})
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {ex.setsData?.some(s => s.bisetExerciseName) && (
                             <div className="mt-1 text-[10px] text-amber-600 dark:text-amber-500 font-bold bg-amber-50 dark:bg-amber-900/20 inline-block px-2 py-0.5 rounded border border-amber-100 dark:border-amber-800/30 whitespace-nowrap">
                               + Bi-sets: {Array.from(new Set(ex.setsData.map(s => s.bisetExerciseName).filter(Boolean))).join(', ')}
@@ -747,7 +763,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                         {/* Séries do Exercício */}
                         <div className="flex-1 flex gap-2 lg:gap-2.5 overflow-x-auto pb-2 lg:pb-0 items-start lg:items-center [&::-webkit-scrollbar]:hidden">
                           {ex.setsData ? ex.setsData.map((s, i) => (
-                            <div key={i} className="group relative flex flex-col gap-1 items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs rounded-2xl p-2.5 min-w-[4.8rem] lg:min-w-[5.5rem] shrink-0">
+                            <div key={i} className="group relative flex flex-col gap-1 items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs rounded-2xl p-2.5 min-w-[5.2rem] lg:min-w-[6rem] shrink-0">
                               <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest bg-slate-50 dark:bg-slate-900 px-2 py-0.5 rounded w-full text-center">
                                 S{i+1}
                               </div>
@@ -757,13 +773,23 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                               {s.rest && <span className="text-[9px] font-bold text-slate-400 bg-slate-50 dark:bg-slate-700 px-1 py-0.5 rounded">{s.rest}</span>}
                               
                               {s.load && (
-                                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-1.5 py-0.5 rounded-full mt-0.5 border border-indigo-100 dark:border-indigo-800/30 w-full text-center whitespace-nowrap truncate">
-                                  {s.load}
-                                </span>
+                                <div className="flex flex-col items-center bg-indigo-50 dark:bg-indigo-900/30 px-1.5 py-0.5 rounded-xl mt-0.5 border border-indigo-100 dark:border-indigo-800/30 w-full text-center">
+                                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap truncate max-w-full">
+                                    {s.load}
+                                  </span>
+                                  {s.loadType && (
+                                    <span className="text-[8px] font-extrabold uppercase tracking-tight text-indigo-500/80 dark:text-indigo-300/80 leading-tight">
+                                      {s.loadType === 'per_side' ? 'cada lado' : 'geral'}
+                                    </span>
+                                  )}
+                                </div>
                               )}
 
                               <button 
-                                onClick={() => setSelectedExercise({ dayId: day.id, ex, setIndex: i })} 
+                                onClick={() => {
+                                  setNewLoadType(s.loadType || ex.targetLoadType || 'total');
+                                  setSelectedExercise({ dayId: day.id, ex, setIndex: i });
+                                }} 
                                 className="absolute -top-1.5 -right-1.5 bg-indigo-100 text-indigo-600 dark:bg-indigo-900 dark:text-indigo-400 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-xs hover:scale-110 active:scale-95 cursor-pointer" 
                                 title="Progresso da Série"
                               >
@@ -962,10 +988,36 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50/50 dark:bg-slate-800/30 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase ml-1 block mb-1">Carga Alvo Referência</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">Carga Alvo Referência</label>
+                      <div className="flex bg-slate-100 dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateExercise(dIndex, exIndex, 'targetLoadType', 'total')}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                            (ex.targetLoadType || 'total') === 'total'
+                              ? 'bg-indigo-600 text-white shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Geral
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateExercise(dIndex, exIndex, 'targetLoadType', 'per_side')}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                            ex.targetLoadType === 'per_side'
+                              ? 'bg-indigo-600 text-white shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          Cada lado
+                        </button>
+                      </div>
+                    </div>
                     <input 
                       type="text" 
-                      placeholder="Ex: 40kg cada lado" 
+                      placeholder={ex.targetLoadType === 'per_side' ? 'Ex: 20kg' : 'Ex: 40kg'} 
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 text-sm font-semibold text-slate-800 dark:text-white"
                       value={ex.currentLoad || ''} 
                       onChange={e => handleUpdateExercise(dIndex, exIndex, 'currentLoad', e.target.value)}
@@ -1018,7 +1070,7 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                             )}
                           </div>
 
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                               <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">Reps</label>
                               <input
@@ -1033,11 +1085,35 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                               <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">Carga (kg)</label>
                               <input
                                 type="text"
-                                placeholder="ex: 20kg"
+                                placeholder={set.loadType === 'per_side' ? 'ex: 20kg' : 'ex: 40kg'}
                                 className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-indigo-500"
                                 value={set.load || ''}
                                 onChange={e => handleUpdateSet(dIndex, exIndex, sIndex, 'load', e.target.value)}
                               />
+                              <div className="flex bg-white dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 mt-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateSet(dIndex, exIndex, sIndex, 'loadType', 'total')}
+                                  className={`flex-1 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                                    (set.loadType || 'total') === 'total'
+                                      ? 'bg-indigo-600 text-white shadow-2xs'
+                                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                                  }`}
+                                >
+                                  Geral
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateSet(dIndex, exIndex, sIndex, 'loadType', 'per_side')}
+                                  className={`flex-1 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                                    set.loadType === 'per_side'
+                                      ? 'bg-indigo-600 text-white shadow-2xs'
+                                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                                  }`}
+                                >
+                                  Cada lado
+                                </button>
+                              </div>
                             </div>
                             <div>
                               <label className="text-[9px] font-bold text-slate-400 uppercase block mb-0.5">Descanso</label>
@@ -1194,6 +1270,30 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                         onChange={e => setNewLoad(e.target.value)}
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 text-sm font-bold"
                       />
+                      <div className="flex bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 mt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setNewLoadType('total')}
+                          className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                            newLoadType === 'total'
+                              ? 'bg-indigo-600 text-white shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                          }`}
+                        >
+                          Geral
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewLoadType('per_side')}
+                          className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                            newLoadType === 'per_side'
+                              ? 'bg-indigo-600 text-white shadow-2xs'
+                              : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                          }`}
+                        >
+                          Cada lado
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase ml-1 block mb-1">Reps executadas</label>
@@ -1242,6 +1342,11 @@ export const WorkoutRoutineViewer: React.FC<WorkoutRoutineViewerProps> = ({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-800 dark:text-white">{h.load}</span>
+                              {h.loadType && (
+                                <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-bold">
+                                  {h.loadType === 'per_side' ? 'Cada lado' : 'Geral'}
+                                </span>
+                              )}
                               {h.reps && <span className="text-xs bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-bold">{h.reps} reps</span>}
                             </div>
                             <div className="flex items-center gap-2 mt-1">

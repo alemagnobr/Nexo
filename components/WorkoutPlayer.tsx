@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { WorkoutRoutine, RoutineDay, RoutineExercise } from '../types';
+import { WorkoutRoutine, RoutineDay, RoutineExercise, LoadType } from '../types';
 import { ChevronLeft, Play, Pause, Square, Check, RotateCcw, FastForward, Edit2, TrendingUp, Plus, Minus, X } from 'lucide-react';
 import { advanceWorkoutCycleOnCompletion } from '../utils/workoutScheduler';
 
@@ -26,6 +26,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
   // Quick edit state (similar to viewer)
   const [selectedExercise, setSelectedExercise] = useState<{ dayId: string; ex: RoutineExercise; setIndex: number } | null>(null);
   const [newLoad, setNewLoad] = useState('');
+  const [newLoadType, setNewLoadType] = useState<LoadType>('total');
   const [newReps, setNewReps] = useState('');
   const [newNotes, setNewNotes] = useState('');
 
@@ -116,6 +117,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
       id: Date.now().toString(),
       date: new Date().toISOString(),
       load: newLoad,
+      loadType: newLoadType,
       reps: newReps,
       notes: newNotes,
     };
@@ -128,10 +130,12 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
         setsData[sIndex] = {
           ...setsData[sIndex],
           load: newLoad,
+          loadType: newLoadType,
           loadHistory: [newEntry, ...currentHistory],
         };
         if (sIndex === 0) {
           newRoutine.days[dayIndex].exercises[exIdx].currentLoad = newLoad;
+          newRoutine.days[dayIndex].exercises[exIdx].targetLoadType = newLoadType;
         }
       }
     }
@@ -233,6 +237,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                     {(set.load || currentExercise.currentLoad) && (
                       <span className={`text-[10px] mt-1 font-bold ${isActive ? 'text-indigo-400' : isCompleted ? 'text-emerald-400' : 'text-slate-300 dark:text-slate-500'} truncate w-full text-center`}>
                         {set.load || currentExercise.currentLoad}
+                        {(set.load ? set.loadType : currentExercise.targetLoadType) === 'per_side' ? ' /lado' : (set.load ? set.loadType : currentExercise.targetLoadType) === 'total' ? ' geral' : ''}
                       </span>
                     )}
                   </button>
@@ -252,9 +257,12 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
               
               <div className="flex flex-col items-center justify-center gap-4">
                 <div className="flex items-center justify-center gap-4 w-full">
-                  <div className="flex-1 max-w-[150px] relative group">
+                  <div className="flex-1 max-w-[170px] relative group">
                      <button 
-                        onClick={() => setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex })}
+                        onClick={() => {
+                          setNewLoadType(currentSetData.loadType || currentExercise.targetLoadType || 'total');
+                          setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex });
+                        }}
                         className="w-full flex flex-col items-center justify-center p-3 rounded-2xl border-2 border-indigo-100 dark:border-indigo-900 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 transition-colors"
                       >
                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Carga (kg)</span>
@@ -262,6 +270,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                           <span className="text-xl font-black text-indigo-600 dark:text-indigo-400">{currentSetData.load || currentExercise.currentLoad || '-'}</span>
                           <Edit2 className="w-3.5 h-3.5 text-indigo-400" />
                        </div>
+                       {(currentSetData.load || currentExercise.currentLoad) && (
+                         <span className="text-[10px] font-bold uppercase text-indigo-500/80 dark:text-indigo-300/80 mt-0.5">
+                           {(currentSetData.load ? currentSetData.loadType : currentExercise.targetLoadType) === 'per_side' ? 'Cada lado' : 'Geral'}
+                         </span>
+                       )}
                      </button>
                   </div>
                   
@@ -274,7 +287,10 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                 </div>
                 
                 <button
-                  onClick={() => setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex })}
+                  onClick={() => {
+                    setNewLoadType(currentSetData.loadType || currentExercise.targetLoadType || 'total');
+                    setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex });
+                  }}
                   className="w-full max-w-[316px] py-3 flex items-center justify-center gap-2 text-sm font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 rounded-2xl transition-colors border border-dashed border-indigo-200 dark:border-indigo-800/50 mb-2 mt-2"
                 >
                   <TrendingUp className="w-4 h-4" /> Histórico e Progressão da Série
@@ -386,7 +402,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
             <div className="mt-8 flex flex-col items-center gap-4">
               {currentSetIndex > 0 && (
                 <button
-                  onClick={() => setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex - 1 })}
+                  onClick={() => {
+                    const prevSet = currentExercise.setsData?.[currentSetIndex - 1];
+                    setNewLoadType(prevSet?.loadType || currentExercise.targetLoadType || 'total');
+                    setSelectedExercise({ dayId: day.id, ex: currentExercise, setIndex: currentSetIndex - 1 });
+                  }}
                   className="flex items-center gap-2 text-sm font-bold text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20 px-4 py-2 rounded-xl transition-colors w-full justify-center max-w-[200px]"
                 >
                   <Edit2 className="w-4 h-4" /> Registrar Carga Feita
@@ -455,11 +475,35 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                        onChange={e => setNewLoad(e.target.value)}
                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:border-indigo-500 text-sm font-bold"
                      />
+                     <div className="flex bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 mt-1.5">
+                       <button
+                         type="button"
+                         onClick={() => setNewLoadType('total')}
+                         className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                           newLoadType === 'total'
+                             ? 'bg-indigo-600 text-white shadow-2xs'
+                             : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                         }`}
+                       >
+                         Geral
+                       </button>
+                       <button
+                         type="button"
+                         onClick={() => setNewLoadType('per_side')}
+                         className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                           newLoadType === 'per_side'
+                             ? 'bg-indigo-600 text-white shadow-2xs'
+                             : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                         }`}
+                       >
+                         Cada lado
+                       </button>
+                     </div>
                    </div>
                    <div>
                      <label className="text-[10px] font-bold text-slate-500 uppercase ml-1 block mb-1">Reps executadas</label>
                      <input 
-                       type="text"
+                       type="text" 
                        value={newReps}
                        onChange={e => setNewReps(e.target.value)}
                        placeholder="Ex: 12"
@@ -470,7 +514,7 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                  <div>
                    <label className="text-[10px] font-bold text-slate-500 uppercase ml-1 block mb-1">Observações (opcional)</label>
                    <input 
-                     type="text"
+                     type="text" 
                      value={newNotes}
                      onChange={e => setNewNotes(e.target.value)}
                      placeholder="Sentiu fácil? Amplitude máxima?"
@@ -503,6 +547,11 @@ export const WorkoutPlayer: React.FC<WorkoutPlayerProps> = ({ routine, dayIndex,
                          <div>
                            <div className="flex items-center gap-2">
                              <span className="font-bold text-slate-800 dark:text-white">{h.load}</span>
+                             {h.loadType && (
+                               <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-bold">
+                                 {h.loadType === 'per_side' ? 'Cada lado' : 'Geral'}
+                               </span>
+                             )}
                              {h.reps && <span className="text-xs bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded font-bold">{h.reps} reps</span>}
                            </div>
                            <div className="flex items-center gap-2 mt-1">

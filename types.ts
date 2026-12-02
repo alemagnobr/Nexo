@@ -516,18 +516,21 @@ export interface WorkoutCheckin {
   createdAt: string;
 }
 
+export type LoadType = 'total' | 'per_side';
+
 export interface RoutineExerciseSet {
   id: string;
   reps: string;
   rest: string;
   technique?: string;
   load?: string;
+  loadType?: LoadType;
   dropLoads?: string[];
   dropReps?: string[];
   bisetExerciseName?: string;
   bisetReps?: string;
   bisetLoad?: string;
-  loadHistory?: { date: string; load: string; reps?: string; notes?: string; id: string }[];
+  loadHistory?: { date: string; load: string; loadType?: LoadType; reps?: string; notes?: string; id: string }[];
 }
 
 export interface RoutineExercise {
@@ -542,8 +545,9 @@ export interface RoutineExercise {
   setsData?: RoutineExerciseSet[]; // Nova abordagem para séries individuais
   notes?: string;
   currentLoad?: string;
+  targetLoadType?: LoadType;
   progressionMethod?: string;
-  loadHistory?: { date: string; load: string; reps?: string; notes?: string; id: string }[];
+  loadHistory?: { date: string; load: string; loadType?: LoadType; reps?: string; notes?: string; id: string }[];
 }
 
 export interface RoutineDay {
